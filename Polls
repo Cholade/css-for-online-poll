@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Responsive online poll & voting system with animated grid and live results" />
+  <title>Online Poll — Live Results</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa4b2;
+      --accent:#6ee7b7;
+      --accent-2:#60a5fa;
+      --radius:14px;
+      --gap:18px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    *{box-sizing:border-box;
+      margin:0;
+      padding:0
+    }
+    body{
+      background:linear-gradient(180deg,#071025 0%, #081427 40%);
+      color:#e6eef6;
+      min-height:100vh;
+      display:flex;flex-direction:column;align-items:center;
+      padding:30px;
+    }
+
+    h1{
+      font-size:1.8rem;
+      margin-bottom:8px;
+      text-align:center}
+    p.lead{
+      text-align:center;
+      color:var(--muted);
+      margin-bottom:24px}
+
+    .poll-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+      gap:20px;
+      width:100%;
+      max-width:1100px;
+      margin-bottom:40px;
+    }
+
+    .candidate{
+      background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border-radius:var(--radius);
+      padding:16px;
+      text-align:center;
+      transition:transform .3s ease, box-shadow .3s ease, border .4s ease;
+      border:1px solid rgba(255,255,255,0.05);
+      position:relative;
+    }
+
+    .candidate:hover{transform:translateY(-6px);
+      box-shadow:0 8px 18px rgba(2,6,23,0.4)
+    }
+    .candidate img{
+      width:120px;
+      height:120px;
+      object-fit:cover;
+      border-radius:50%;
+      border:3px solid var(--accent-2);
+      transition:border-color .3s ease;
+    }
+    .candidate h3{
+      margin-top:10px;
+      font-size:1.1rem}
+    .candidate p{
+      font-size:0.9rem;
+      color:var(--muted);
+      margin:6px 0 10px 0
+    }
+    .vote-btn{
+      padding:10px 16px;
+      border-radius:8px;
+      border:0;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      color:#04162a;font-weight:600;cursor:pointer;
+      transition:transform .2s ease;
+    }
+    .vote-btn:hover{
+      transform:scale(1.05)
+    }
+
+    .winner{
+      border:2px solid var(--accent);
+      box-shadow:0 0 12px rgba(110,231,183,0.5);
+      animation:pulseGlow 2s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%{box-shadow:0 0 12px rgba(110,231,183,0.4)}
+      50%{box-shadow:0 0 22px rgba(110,231,183,0.7)}
+      100%{box-shadow:0 0 12px rgba(110,231,183,0.4)}
+    }
+
+    .results{
+      width:100%;max-width:900px;background:rgba(255,255,255,0.02);
+      border-radius:var(--radius);
+      padding:20px;border:1px solid rgba(255,255,255,0.05);
+    }
+
+    .results h2{text-align:center;margin-bottom:16px;font-size:1.4rem}
+    .bar-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .bar-label{width:120px;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bar-wrap{flex:1;height:36px;background:rgba(255,255,255,0.05);border-radius:10px;overflow:hidden;position:relative}
+    .bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:10px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-weight:600;color:#04162a;transition:width 0.6s ease}
+    .bar-count{width:60px;text-align:right;color:var(--muted);font-size:13px}
+
+    @media (max-width:600px){
+      .bar-label{width:80px;font-size:12px}
+      .candidate img{width:100px;height:100px}
+    }
+  </style>
+</head>
+<body>
+  <h1>Vote for Your Favorite Candidate</h1>
+  <p class="lead">Click on a candidate to cast your vote. The live bar chart below updates in real-time, with the current leader highlighted.</p>
+
+  <div class="poll-grid" id="poll-grid"></div>
+
+  <div class="results">
+    <h2>Live Results</h2>
+    <div id="bars"></div>
+    <p style="text-align:center;color:var(--muted);margin-top:10px" id="total-votes">Total votes: 0</p>
+  </div>
+
+  <script>
+    const candidates = [
+      {id:'c1',name:'Jane Doe',title:'Product Designer',img:'https://randomuser.me/api/portraits/women/44.jpg',votes:15},
+      {id:'c2',name:'John Smith',title:'Software Engineer',img:'https://randomuser.me/api/portraits/men/32.jpg',votes:22},
+      {id:'c3',name:'Amara Lee',title:'UX Researcher',img:'https://randomuser.me/api/portraits/women/65.jpg',votes:30},
+      {id:'c4',name:'Carlos Reyes',title:'Frontend Developer',img:'https://randomuser.me/api/portraits/men/66.jpg',votes:10}
+    ];
+
+    const grid = document.getElementById('poll-grid');
+    const bars = document.getElementById('bars');
+
+    function renderCandidates(){
+      grid.innerHTML = '';
+      candidates.forEach(c=>{
+        const card = document.createElement('div');
+        card.className = 'candidate';
+        card.innerHTML = `
+          <img src="${c.img}" alt="${c.name}">
+          <h3>${c.name}</h3>
+          <p>${c.title}</p>
+          <button class="vote-btn" data-id="${c.id}">Vote</button>
+        `;
+        grid.appendChild(card);
+      });
+      document.querySelectorAll('.vote-btn').forEach(btn=>{
+        btn.addEventListener('click',()=>castVote(btn.dataset.id));
+      });
+    }
+
+    function renderBars(){
+      bars.innerHTML = '';
+      const total = candidates.reduce((sum,c)=>sum+c.votes,0);
+      candidates.forEach(c=>{
+        const pct = total ? Math.round((c.votes/total)*100) : 0;
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        row.innerHTML = `
+          <div class="bar-label">${c.name}</div>
+          <div class="bar-wrap"><div class="bar-fill" id="bar-${c.id}" style="width:${pct}%">${pct}%</div></div>
+          <div class="bar-count" id="count-${c.id}">${c.votes}</div>
+        `;
+        bars.appendChild(row);
+      });
+      document.getElementById('total-votes').textContent = `Total votes: ${total}`;
+    }
+
+    function updateBars(){
+      const total = candidates.reduce((sum,c)=>sum+c.votes,0);
+      const maxVotes = Math.max(...candidates.map(c=>c.votes));
+      candidates.forEach(c=>{
+        const pct = total ? Math.round((c.votes/total)*100) : 0;
+        document.getElementById(`bar-${c.id}`).style.width = pct + '%';
+        document.getElementById(`bar-${c.id}`).textContent = pct + '%';
+        document.getElementById(`count-${c.id}`).textContent = c.votes;
+      });
+      highlightWinner(maxVotes);
+      document.getElementById('total-votes').textContent = `Total votes: ${total}`;
+    }
+
+    function highlightWinner(maxVotes){
+      document.querySelectorAll('.candidate').forEach(card=>card.classList.remove('winner'));
+      const winners = candidates.filter(c=>c.votes===maxVotes);
+      winners.forEach(w=>{
+        const card = [...document.querySelectorAll('.candidate')].find(c=>c.querySelector('h3').textContent===w.name);
+        if(card) card.classList.add('winner');
+      });
+    }
+
+    function castVote(id){
+      const candidate = candidates.find(c=>c.id===id);
+      if(candidate){candidate.votes += 1;updateBars();}
+    }
+
+    renderCandidates();
+    renderBars();
+    highlightWinner(Math.max(...candidates.map(c=>c.votes)));
+
+    setInterval(()=>{
+      const idx = Math.floor(Math.random()*candidates.length);
+      candidates[idx].votes++;
+      updateBars();
+    },4000);
+  </script>
+</body>
+</html>
